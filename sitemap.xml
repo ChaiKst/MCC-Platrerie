@@ -2,8 +2,18 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.mccplatrerie.fr/</loc>
-    <lastmod>2026-11-19</lastmod>
-    <changefreq>monthly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.mccplatrerie.fr/ratissage-lissage.html</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.mccplatrerie.fr/platrerie-bati-ancien.html</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.mccplatrerie.fr/contact-devis.html</loc>
+    <priority>0.85</priority>
   </url>
 </urlset>

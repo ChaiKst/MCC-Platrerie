@@ -1,12 +1,38 @@
 document.addEventListener('DOMContentLoaded', () => {
-  initQuoteForm();
-});
+  const cfg = window.SITE_CONFIG || {};
 
-function initQuoteForm() {
+  document.querySelectorAll('[data-config="company-name"]').forEach((el) => {
+    if (cfg.companyName) el.textContent = cfg.companyName;
+  });
+  document.querySelectorAll('[data-config="contact-email"]').forEach((el) => {
+    if (!cfg.contactEmail) return;
+    el.textContent = cfg.contactEmail;
+    if (el.tagName === 'A') el.href = `mailto:${cfg.contactEmail}`;
+  });
+  document.querySelectorAll('[data-config="contact-phone"]').forEach((el) => {
+    if (!cfg.contactPhoneDisplay) return;
+    el.textContent = cfg.contactPhoneDisplay;
+    if (el.tagName === 'A' && cfg.contactPhoneHref) el.href = cfg.contactPhoneHref;
+  });
+
+  // Navigation mobile
+  const navToggle = document.querySelector('.nav-toggle');
+  const mainNav = document.querySelector('.main-nav');
+  if (navToggle && mainNav) {
+    navToggle.addEventListener('click', () => {
+      const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
+      navToggle.setAttribute('aria-expanded', String(!isExpanded));
+      mainNav.classList.toggle('is-open');
+      navToggle.textContent = isExpanded ? 'Menu' : 'Fermer';
+    });
+  }
+
+  // Formulaire devis via Web3Forms (avec bascule mailto en secours)
   const form = document.getElementById('quoteForm');
+  const feedback = document.getElementById('formFeedback');
   if (!form) return;
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
     const name = document.getElementById('contactName')?.value.trim();
@@ -14,7 +40,10 @@ function initQuoteForm() {
     const postal = document.getElementById('contactPostal')?.value.trim();
 
     if (!name || !phone || !postal) {
-      showToast('Veuillez renseigner votre nom, téléphone et commune.', 'warning');
+      if (feedback) {
+        feedback.textContent = 'Merci de renseigner votre nom, votre téléphone et la commune du chantier.';
+        feedback.classList.add('is-visible');
+      }
       return;
     }
 
@@ -25,58 +54,41 @@ function initQuoteForm() {
 
     const formData = new FormData(form);
 
-    fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      body: formData
-    })
-    .then(async (response) => {
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        body: formData
+      });
       const json = await response.json();
       if (response.status === 200 && json.success) {
         form.reset();
-        showToast('Votre demande a bien été envoyée ! Nous vous répondrons sous 48h.');
+        if (feedback) {
+          feedback.textContent = 'Votre demande a bien été envoyée. Nous vous recontactons sous 48h ouvrées.';
+          feedback.classList.add('is-visible');
+        }
       } else {
-        showToast(json.message || "Une erreur est survenue lors de l'envoi.", 'warning');
+        throw new Error(json.message || 'Erreur Web3Forms');
       }
-    })
-    .catch((error) => {
-      console.error(error);
-      showToast("Impossible d'envoyer le message. Vérifiez votre connexion.", 'warning');
-    })
-    .finally(() => {
+    } catch (err) {
+      const subject = `[Devis Plâtrerie - ${postal}] ${formData.get('prestation') || 'Travaux plâtrerie'}`;
+      const body = [
+        `Nom : ${name}`,
+        `Téléphone : ${phone}`,
+        `E-mail : ${formData.get('email') || 'Non renseigné'}`,
+        `Commune : ${postal}`,
+        `Prestation : ${formData.get('prestation') || ''}`,
+        `Surface : ${formData.get('surface_m2') || 'À estimer'} m²`,
+        `État des murs : ${formData.get('etat_murs') || ''}`,
+        ``,
+        `Précisions : ${formData.get('message') || ''}`
+      ].join('\n');
+      if (feedback) {
+        feedback.innerHTML = `Envoi direct indisponible. <a href="mailto:${cfg.contactEmail || 'tps.toulouse31@gmail.com'}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}" style="text-decoration:underline;font-weight:700;">Cliquez ici pour envoyer par e-mail</a>.`;
+        feedback.classList.add('is-visible');
+      }
+    } finally {
       btn.disabled = false;
       btn.textContent = originalText;
-    });
+    }
   });
-}
-
-function showToast(message, type = 'info') {
-  let outlet = document.getElementById('toastOutlet');
-  if (!outlet) {
-    outlet = document.createElement('div');
-    outlet.id = 'toastOutlet';
-    outlet.className = 'toast-outlet';
-    document.body.appendChild(outlet);
-  }
-
-  const toast = document.createElement('div');
-  toast.className = 'toast';
-  toast.innerHTML = `
-    <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background-color:${type === 'warning' ? '#D97706' : 'var(--c-terracotta)'}; flex-shrink:0;"></span>
-    <span>${message}</span>
-  `;
-
-  outlet.appendChild(toast);
-
-  requestAnimationFrame(() => {
-    toast.classList.add('visible');
-  });
-
-  setTimeout(() => {
-    toast.classList.remove('visible');
-    setTimeout(() => {
-      if (toast.parentNode) {
-        toast.parentNode.removeChild(toast);
-      }
-    }, 250);
-  }, 4000);
-}
+});
